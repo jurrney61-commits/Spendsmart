@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpendSmart - Gen Z Budgeting App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- 加入 Chart.js 库用于绘制饼图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.4s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .nav-item.active {
+            color: #6366f1;
+            border-bottom: 2px solid #6366f1;
+            font-weight: 600;
+            background-color: #e0e7ff;
+        }
+        
+        /* Specific categorization colors */
+        .bg-survival { background-color: #10b981; }
+        .text-survival { color: #10b981; }
+        .bg-lifestyle { background-color: #f43f5e; }
+        .text-lifestyle { color: #f43f5e; }
+
+        /* Loading Spinner */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #6366f1;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Vertical Text for Bar Chart */
+        .vertical-text {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            text-align: left;
+        }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col hidden md:flex z-20">
+        <div class="p-6">
+            <h1 class="text-2xl font-bold text-indigo-600 tracking-tight">SpendSmart<span class="text-pink-500">.</span></h1>
+            <p class="text-xs text-slate-500 mt-1">Spend Smarter, Save More.</p>
+        </div>
+        
+        <nav class="flex-1 px-4 space-y-2 mt-4">
+            <a href="#" onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item active flex items-center px-4 py-3 text-sm rounded-lg transition-colors hover:bg-slate-50">
+                <i class="fas fa-radar w-6 text-center"></i> Expense Radar
+            </a>
+            <a href="#" onclick="switchTab('sinks')" id="nav-sinks" class="nav-item flex items-center px-4 py-3 text-sm text-slate-600 rounded-lg transition-colors hover:bg-slate-50">
+                <i class="fas fa-search-dollar w-6 text-center"></i> Money Sinks
+            </a>
+            <a href="#" onclick="switchTab('savings')" id="nav-savings" class="nav-item flex items-center px-4 py-3 text-sm text-slate-600 rounded-lg transition-colors hover:bg-slate-50">
+                <i class="fas fa-tags w-6 text-center"></i> Savings Radar
+            </a>
+            <a href="#" onclick="switchTab('sync')" id="nav-sync" class="nav-item flex items-center px-4 py-3 text-sm text-slate-600 rounded-lg transition-colors hover:bg-slate-50">
+                <i class="fas fa-bolt w-6 text-center"></i> E-Wallet Sync
+            </a>
+        </nav>
+
+        <div id="userProfileBtn" onclick="openAuthModal()" class="p-4 border-t border-slate-200 bg-indigo-50 m-4 rounded-xl cursor-pointer hover:bg-indigo-100 transition-colors">
+            <div class="flex items-center gap-3">
+                <div id="userAvatar" class="w-8 h-8 rounded-full bg-indigo-200 flex items-center justify-center text-indigo-700 font-bold text-xs">?</div>
+                <div class="text-sm">
+                    <p id="userName" class="font-bold text-indigo-900">Login / Register</p>
+                    <p id="userStatus" class="text-xs text-indigo-600">Click to sync data</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto relative bg-slate-50">
+        <!-- Mobile Header -->
+        <header class="md:hidden bg-white border-b border-slate-200 p-4 flex justify-between items-center sticky top-0 z-10">
+            <h1 class="text-xl font-bold text-indigo-600">SpendSmart<span class="text-pink-500">.</span></h1>
+            <button class="text-slate-500"><i class="fas fa-bars text-xl"></i></button>
+        </header>
+
+        <div class="p-4 md:p-8 max-w-5xl mx-auto pb-24">
+
+            <!-- TAB: Expense Radar -->
+            <div id="tab-dashboard" class="tab-content fade-in">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800 tracking-tight flex items-center">
+                        <i class="fas fa-radar text-indigo-500 mr-3"></i>Expense Radar
+                    </h2>
+                    <p class="text-slate-500 mt-1">We don't track your income. We just help you optimize your outflow.</p>
+                </div>
+
+                <!-- ✨ Gemini API: Smart AI Expense Logger -->
+                <div class="glass-panel rounded-3xl p-6 mb-6 border-indigo-100">
+                    <h4 class="font-bold text-indigo-900 mb-2 flex items-center"><i class="fas fa-wand-magic-sparkles text-indigo-500 mr-2"></i> ✨ Smart AI Logger</h4>
+                    <p class="text-xs text-slate-500 mb-4">Type in plain English. AI will extract the amount, merchant, and categorize it as 'Survival' or 'Lifestyle'.</p>
+                    <div class="flex flex-col md:flex-row gap-3">
+                        <input type="text" id="aiExpenseInput" class="flex-1 border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" placeholder="e.g., Dropped $45 on concert tickets last night...">
+                        <button onclick="handleAIExpense()" id="aiExpenseBtn" class="bg-indigo-600 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-indigo-700 transition whitespace-nowrap">
+                            <span>Log it</span>
+                        </button>
+                    </div>
+                    <!-- AI Result Box -->
+                    <div id="aiExpenseResult" class="mt-4 hidden p-4 bg-indigo-50 border border-indigo-100 rounded-xl text-sm text-indigo-900 shadow-inner">
+                        <!-- Dynamic Content -->
+                    </div>
+                </div>
+
+                <!-- Core Visualization -->
+                <div class="glass-panel rounded-3xl p-6 md:p-8 mb-6">
+                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Total Spent This Month</p>
+                    <h3 class="text-5xl font-extrabold text-slate-800 mb-8 font-mono">$<span id="displayTotal">2450</span><span class="text-2xl text-slate-400 font-medium">.00</span></h3>
+                    
+                    <div class="mb-2 flex justify-between text-sm font-bold">
+                        <span class="text-survival flex items-center"><i class="fas fa-shield-alt mr-2"></i> Survival Costs: $<span id="displaySurvival">1500</span></span>
+                        <span class="text-lifestyle flex items-center"><i class="fas fa-cocktail mr-2"></i> Lifestyle Premiums: $<span id="displayLifestyle">950</span></span>
+                    </div>
+                    
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-slate-200 rounded-full h-6 flex overflow-hidden shadow-inner relative">
+                        <div id="barSurvival" class="bg-survival h-full flex items-center justify-center text-[10px] text-white font-bold transition-all duration-500" style="width: 61%;">61% Essentials</div>
+                        <div id="barLifestyle" class="bg-lifestyle h-full flex items-center justify-center text-[10px] text-white font-bold transition-all duration-500" style="width: 39%;">39% Premium</div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 text-center"><i class="fas fa-info-circle"></i> Keeping Lifestyle Premiums under 30% is highly recommended for students.</p>
+                </div>
+
+                <!-- Breakdown Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Survival Bucket -->
+                    <div class="bg-white border border-emerald-100 rounded-2xl p-5 shadow-sm">
+                        <h4 class="font-bold text-slate-700 mb-4 border-b pb-2 flex items-center justify-between">
+                            <span>"Can't Avoid" Bucket</span>
+                            <span class="text-emerald-500 bg-emerald-50 px-2 py-1 rounded text-xs">Drag & Drop below</span>
+                        </h4>
+                        <ul class="space-y-2 min-h-[150px]" id="listSurvival" ondrop="drop(event, 'survival')" ondragover="allowDrop(event)">
+                            <li id="item-rent" data-amount="1000" data-icon="fas fa-home" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-3 -mx-2 hover:bg-slate-50 rounded-xl transition border border-transparent hover:border-slate-200">
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-3 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-emerald-400 mr-2"></div> Rent & Utilities</span>
+                                    <span class="item-amount font-semibold text-slate-800">$1000</span>
+                                </div>
+                            </li>
+                            
+                            <!-- Static Parent for Transit -->
+                            <li class="group-container -mx-2 mt-1" id="survival-group-wrapper-transit">
+                                <div class="flex items-center text-sm font-bold text-slate-700 mb-2 px-3 pt-1">
+                                    <i class="fas fa-subway w-5 text-slate-400 text-center mr-1"></i> Transit (Octopus)
+                                </div>
+                                <ul id="survival-group-ul-transit" class="space-y-2 pl-8 border-l-2 border-slate-100 ml-4 pb-1">
+                                    <!-- Draggable Child: MTR -->
+                                    <li id="item-mtr" data-amount="150" data-group-id="transit" data-group-title="Transit (Octopus)" data-group-icon="fas fa-subway" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-2 pr-4 hover:bg-slate-50 rounded-xl transition border border-slate-100 hover:border-slate-300 bg-white shadow-sm">
+                                        <div class="flex justify-between items-center text-sm">
+                                            <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-2 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-emerald-400 mr-2"></div> MTR</span>
+                                            <span class="item-amount font-semibold text-slate-800">$150</span>
+                                        </div>
+                                    </li>
+                                    <!-- Draggable Child: Uber -->
+                                    <li id="item-uber" data-amount="50" data-group-id="transit" data-group-title="Transit (Octopus)" data-group-icon="fas fa-subway" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-2 pr-4 hover:bg-slate-50 rounded-xl transition border border-slate-100 hover:border-slate-300 bg-white shadow-sm">
+                                        <div class="flex justify-between items-center text-sm">
+                                            <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-2 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-emerald-400 mr-2"></div> Uber (Optimizable)</span>
+                                            <span class="item-amount font-semibold text-slate-800">$50</span>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <li id="item-groceries" data-amount="300" data-icon="fas fa-shopping-basket" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-3 -mx-2 hover:bg-slate-50 rounded-xl transition border border-transparent hover:border-slate-200">
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-3 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-emerald-400 mr-2"></div> Groceries / Dining Hall</span>
+                                    <span class="item-amount font-semibold text-slate-800">$300</span>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Lifestyle Bucket -->
+                    <div class="bg-white border border-rose-100 rounded-2xl p-5 shadow-sm">
+                        <h4 class="font-bold text-slate-700 mb-4 border-b pb-2 flex items-center justify-between">
+                            <span>"Fun but Costly" Bucket</span>
+                            <span class="text-rose-500 bg-rose-50 px-2 py-1 rounded text-xs animate-pulse">Highly Optimizable</span>
+                        </h4>
+                        <ul class="space-y-2 min-h-[150px]" id="listLifestyle" ondrop="drop(event, 'lifestyle')" ondragover="allowDrop(event)">
+                            
+                            <!-- Static Parent for Meituan -->
+                            <li class="group-container -mx-2 mt-1" id="lifestyle-group-wrapper-meituan">
+                                <div class="flex items-center text-sm font-bold text-slate-700 mb-2 px-3 pt-1">
+                                    <i class="fas fa-hamburger w-5 text-slate-400 text-center mr-1"></i> Meituan Delivery
+                                </div>
+                                <ul id="lifestyle-group-ul-meituan" class="space-y-2 pl-8 border-l-2 border-slate-100 ml-4 pb-1">
+                                    <li id="item-bbq" data-amount="250" data-group-id="meituan" data-group-title="Meituan Delivery" data-group-icon="fas fa-hamburger" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-2 pr-4 hover:bg-slate-50 rounded-xl transition border border-slate-100 hover:border-slate-300 bg-white shadow-sm">
+                                        <div class="flex justify-between items-center text-sm">
+                                            <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-2 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-rose-400 mr-2"></div> Late Night BBQ</span>
+                                            <span class="item-amount font-semibold text-rose-600">$250</span>
+                                        </div>
+                                    </li>
+                                    <li id="item-lunch" data-amount="150" data-group-id="meituan" data-group-title="Meituan Delivery" data-group-icon="fas fa-hamburger" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-2 pr-4 hover:bg-slate-50 rounded-xl transition border border-slate-100 hover:border-slate-300 bg-white shadow-sm">
+                                        <div class="flex justify-between items-center text-sm">
+                                            <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-2 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-rose-400 mr-2"></div> Work Lunch</span>
+                                            <span class="item-amount font-semibold text-rose-600">$150</span>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <!-- Static Parent for Taobao -->
+                            <li class="group-container -mx-2 mt-1" id="lifestyle-group-wrapper-taobao">
+                                <div class="flex items-center text-sm font-bold text-slate-700 mb-2 px-3 pt-1">
+                                    <i class="fas fa-box-open w-5 text-slate-400 text-center mr-1"></i> Taobao Shopping
+                                </div>
+                                <ul id="lifestyle-group-ul-taobao" class="space-y-2 pl-8 border-l-2 border-slate-100 ml-4 pb-1">
+                                    <li id="item-keyboard" data-amount="350" data-group-id="taobao" data-group-title="Taobao Shopping" data-group-icon="fas fa-box-open" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-2 pr-4 hover:bg-slate-50 rounded-xl transition border border-slate-100 hover:border-slate-300 bg-white shadow-sm">
+                                        <div class="flex justify-between items-center text-sm">
+                                            <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-2 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-rose-400 mr-2"></div> Mech Keyboard</span>
+                                            <span class="item-amount font-semibold text-rose-600">$350</span>
+                                        </div>
+                                    </li>
+                                    <li id="item-case" data-amount="50" data-group-id="taobao" data-group-title="Taobao Shopping" data-group-icon="fas fa-box-open" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-2 pr-4 hover:bg-slate-50 rounded-xl transition border border-slate-100 hover:border-slate-300 bg-white shadow-sm">
+                                        <div class="flex justify-between items-center text-sm">
+                                            <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-2 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-rose-400 mr-2"></div> Phone Case</span>
+                                            <span class="item-amount font-semibold text-rose-600">$50</span>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <li id="item-luckin" data-amount="150" data-icon="fas fa-coffee" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-3 -mx-2 hover:bg-slate-50 rounded-xl transition border border-transparent hover:border-slate-200">
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-3 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-rose-400 mr-2"></div> Luckin Coffee</span>
+                                    <span class="item-amount font-semibold text-rose-600">$150</span>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ✨ NEW: Monthly Analysis Section (Combined Bar Chart + Doughnut Chart) -->
+                <div class="mt-12 bg-white rounded-3xl shadow-sm border border-slate-100 p-6 md:p-8">
+                    
+                    <!-- Top Month Header -->
+                    <div class="flex overflow-x-auto hide-scrollbar gap-8 mb-8 border-b border-slate-100 pb-4" id="monthSelectorBar">
+                        <!-- Populated via JS -->
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Left: Bar Chart Section -->
+                        <div>
+                            <h3 class="font-bold text-lg text-slate-800 mb-6">Chart</h3>
+                            <div class="flex items-end h-64 gap-2 w-full px-2" id="customBarChart">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Right: Doughnut Pie Chart + Expense Details -->
+                        <div class="flex flex-col">
+                            <h3 class="font-bold text-lg text-slate-800 mb-4 flex justify-between items-center">
+                                Expense Breakdown
+                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-normal animate-pulse">Live Sync</span>
+                            </h3>
+                            
+                            <!-- Chart Container with Center Text -->
+                            <div class="relative h-48 w-full flex items-center justify-center mb-6 mt-2 shrink-0">
+                                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
+                                    <span class="text-xs text-slate-400 font-medium">Total</span>
+                                    <span class="text-2xl font-bold text-slate-800" id="doughnutTotalText">$0</span>
+                                </div>
+                                <canvas id="breakdownChart"></canvas>
+                            </div>
+
+                            <!-- Custom Legend / Expense Details List Section -->
+                            <div class="space-y-1 overflow-y-auto hide-scrollbar flex-1 max-h-52" id="expenseDetailsList">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- TAB: Money Sinks (Behavioral Analysis) -->
+            <div id="tab-sinks" class="tab-content hidden fade-in">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800">Top Money Sinks</h2>
+                    <p class="text-slate-500 mt-1">We name and shame specific merchants draining your wallet.</p>
+                </div>
+
+                <!-- ✨ Gemini API: AI Roast & Advice -->
+                <div class="glass-panel rounded-3xl p-6 mb-8 bg-gradient-to-br from-slate-900 via-indigo-900 to-purple-900 text-white relative overflow-hidden shadow-xl border-none">
+                    <div class="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
+                        <i class="fas fa-robot text-8xl"></i>
+                    </div>
+                    <div class="relative z-10">
+                        <h3 class="text-2xl font-bold mb-2 text-pink-400">✨ Summon AI Financial Advisor</h3>
+                        <p class="text-indigo-200 text-sm mb-5 max-w-lg">
+                            Too scared to review your expenses? Let Gemini model audit your top 3 Money Sinks. It will roast your spending habits and offer an actionable "Ping-ti" (cheaper alternative) advice.
+                        </p>
+                        <button onclick="handleAIRoast()" id="roastBtn" class="bg-pink-500 hover:bg-pink-400 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-lg transition-all transform hover:scale-105">
+                            Start Audit (Not for the faint of heart)
+                        </button>
+                        
+                        <!-- AI Roast Output -->
+                        <div id="aiRoastResult" class="mt-6 hidden p-5 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20">
+                            <!-- Dynamic Content -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-6 max-w-3xl">
+                    <!-- Sink 1 -->
+                    <div class="glass-panel rounded-2xl p-6 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 bottom-0 w-2 bg-rose-500"></div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl bg-yellow-100 flex items-center justify-center text-yellow-600 text-xl font-bold">M</div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-slate-800">Meituan / Deliveroo</h3>
+                                    <p class="text-sm text-slate-500">Late Night Food Delivery</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-2xl font-bold text-rose-600">$400.00</p>
+                                <p class="text-xs font-semibold text-rose-400"><i class="fas fa-arrow-up"></i> Up 25% from last month</p>
+                            </div>
+                        </div>
+                        <div class="bg-rose-50 border border-rose-100 rounded-lg p-3 text-sm text-rose-800 flex items-start gap-2 mb-4">
+                            <i class="fas fa-exclamation-triangle mt-1"></i>
+                            <p><strong>Warning:</strong> You ordered delivery 12 times this month. 8 of them were after 10 PM. This is your biggest Lifestyle Premium leak.</p>
+                        </div>
+                        <!-- App Blocker & Limit Section -->
+                        <div class="pt-4 border-t border-slate-100">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-bold text-slate-700">Monthly Limit: $500.00</span>
+                                <span class="text-xs font-bold text-yellow-600">80% Used</span>
+                            </div>
+                            <!-- Progress Bar -->
+                            <div class="w-full bg-slate-100 rounded-full h-2.5 mb-4 overflow-hidden">
+                                <div class="bg-yellow-500 h-2.5 rounded-full transition-all duration-1000" style="width: 80%"></div>
+                            </div>
+                            <!-- App Blocker Toggle -->
+                            <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><i class="fas fa-shield-alt"></i></div>
+                                    <div>
+                                        <p class="text-sm font-bold text-slate-800">App Blocker Active</p>
+                                        <p class="text-[10px] text-slate-500">Will disable app if limit is exceeded</p>
+                                    </div>
+                                </div>
+                                <!-- Toggle Switch -->
+                                <button onclick="this.classList.toggle('bg-indigo-500'); this.classList.toggle('bg-slate-300'); this.querySelector('div').classList.toggle('translate-x-5');" class="w-11 h-6 rounded-full bg-indigo-500 relative transition-colors duration-300 shadow-inner">
+                                    <div class="w-4 h-4 rounded-full bg-white absolute left-1 top-1 transition-transform duration-300 translate-x-5 shadow-sm"></div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sink 2 (BLOCKED) -->
+                    <div class="glass-panel rounded-2xl p-6 relative overflow-hidden bg-red-50/50 border border-red-200">
+                        <div class="absolute right-0 top-0 bottom-0 w-2 bg-red-500 animate-pulse"></div>
+                        
+                        <!-- Watermark -->
+                        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 -rotate-12 border-4 border-red-500/10 text-red-500/10 font-black text-6xl px-4 py-2 rounded-xl pointer-events-none z-0 tracking-widest whitespace-nowrap">APP BLOCKED</div>
+
+                        <div class="flex justify-between items-start mb-4 relative z-10">
+                            <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center text-red-600 text-xl font-bold opacity-80 filter grayscale">T</div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-slate-800">Taobao Shopping</h3>
+                                    <p class="text-sm text-red-500 font-bold"><i class="fas fa-ban mr-1"></i> Disabled by SpendSmart</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-2xl font-bold text-red-600">$400.00</p>
+                                <p class="text-xs font-semibold text-red-400">Over limit by $100</p>
+                            </div>
+                        </div>
+                        <div class="bg-white/60 backdrop-blur-sm border border-red-100 rounded-lg p-3 text-sm text-red-800 flex items-start gap-2 mb-4 relative z-10">
+                            <i class="fas fa-lock mt-1 text-red-600"></i>
+                            <p><strong>Access Denied:</strong> You have reached your monthly self-imposed limit for Taobao. The application has been temporarily disabled via Screen Time API.</p>
+                        </div>
+                        <!-- App Blocker & Limit Section -->
+                        <div class="pt-4 border-t border-red-100 relative z-10">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-bold text-red-900">Monthly Limit: $300.00</span>
+                                <span class="text-xs font-bold text-white bg-red-500 px-2 py-0.5 rounded shadow-sm">133% Used</span>
+                            </div>
+                            <!-- Progress Bar -->
+                            <div class="w-full bg-slate-200 rounded-full h-2.5 mb-4 overflow-hidden flex">
+                                <div class="bg-red-500 h-2.5" style="width: 75%"></div>
+                                <div class="bg-red-800 h-2.5 opacity-50 relative overflow-hidden" style="width: 25%">
+                                    <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPgo8cmVjdCB3aWR0aD0iOCIgaGVpZ2h0PSI4IiBmaWxsPSIjZmZmIiBmaWxsLW9wYWNpdHk9IjAiPjwvcmVjdD4KPHBhdGggZD0iTTAgMEw4IDhaTTAgOEw4IDBaIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iMC4zIj48L3BhdGg+Cjwvc3ZnPg==')]"></div>
+                                </div>
+                            </div>
+                            <!-- App Blocker Toggle -->
+                            <div class="flex justify-between items-center bg-red-100 p-3 rounded-xl border border-red-200">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-red-200 flex items-center justify-center text-red-700"><i class="fas fa-mobile-alt"></i></div>
+                                    <div>
+                                        <p class="text-sm font-bold text-red-900">App Locked Successfully</p>
+                                        <p class="text-[10px] text-red-700">Resets on the 1st of next month</p>
+                                    </div>
+                                </div>
+                                <button onclick="alert('Override requires a 24-hour waiting period or answering 3 financial trivia questions!')" class="text-xs font-bold bg-white text-red-600 px-3 py-1.5 rounded-lg border border-red-200 shadow-sm hover:bg-red-50 transition">Unlock Request</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sink 3 -->
+                    <div class="glass-panel rounded-2xl p-6 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 bottom-0 w-2 bg-blue-400"></div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 text-xl"><i class="fas fa-coffee"></i></div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-slate-800">Luckin Coffee</h3>
+                                    <p class="text-sm text-slate-500">Caffeine Reliance</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-2xl font-bold text-blue-600">$150.00</p>
+                                <p class="text-xs font-semibold text-slate-400">18 transactions</p>
+                            </div>
+                        </div>
+                        <!-- App Blocker & Limit Section -->
+                        <div class="pt-4 border-t border-slate-100">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-bold text-slate-700">Monthly Limit: $200.00</span>
+                                <span class="text-xs font-bold text-emerald-500">75% Used</span>
+                            </div>
+                            <!-- Progress Bar -->
+                            <div class="w-full bg-slate-100 rounded-full h-2.5 mb-4 overflow-hidden">
+                                <div class="bg-emerald-400 h-2.5 rounded-full transition-all duration-1000" style="width: 75%"></div>
+                            </div>
+                            <!-- App Blocker Toggle -->
+                            <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><i class="fas fa-shield-alt"></i></div>
+                                    <div>
+                                        <p class="text-sm font-bold text-slate-800">App Blocker Active</p>
+                                        <p class="text-[10px] text-slate-500">Will disable app if limit is exceeded</p>
+                                    </div>
+                                </div>
+                                <!-- Toggle Switch -->
+                                <button onclick="this.classList.toggle('bg-indigo-500'); this.classList.toggle('bg-slate-300'); this.querySelector('div').classList.toggle('translate-x-5');" class="w-11 h-6 rounded-full bg-indigo-500 relative transition-colors duration-300 shadow-inner">
+                                    <div class="w-4 h-4 rounded-full bg-white absolute left-1 top-1 transition-transform duration-300 translate-x-5 shadow-sm"></div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: Savings Radar (Targeted Coupons) -->
+            <div id="tab-savings" class="tab-content hidden fade-in">
+                <div class="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div>
+                        <h2 class="text-3xl font-bold text-slate-800">Savings Radar</h2>
+                        <p class="text-slate-500 mt-1">Based on your "Money Sinks", we found these targeted deals for you.</p>
+                    </div>
+                    <div class="bg-indigo-600 text-white px-4 py-2 rounded-xl shadow-lg flex items-center gap-3">
+                        <i class="fas fa-piggy-bank text-xl text-indigo-200"></i>
+                        <div>
+                            <p class="text-xs text-indigo-200 font-medium">Potential Savings</p>
+                            <p class="font-bold">Up to $85.00</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter Module -->
+                <div class="flex flex-col sm:flex-row gap-4 mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center gap-2 mr-2">
+                        <i class="fas fa-filter text-indigo-500"></i>
+                        <span class="text-sm font-bold text-slate-700">Filter Deals:</span>
+                    </div>
+                    
+                    <!-- Merchant Category Filter -->
+                    <select id="filterCategory" onchange="filterCoupons()" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-600 font-medium cursor-pointer">
+                        <option value="all">All Categories</option>
+                        <option value="food">Food & Dining</option>
+                        <option value="tech">Tech & Gadgets</option>
+                        <option value="coffee">Coffee & Drinks</option>
+                    </select>
+                    
+                    <!-- Distance Filter -->
+                    <select id="filterDistance" onchange="filterCoupons()" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-600 font-medium cursor-pointer">
+                        <option value="all">Any Distance</option>
+                        <option value="1">Nearby (< 1km)</option>
+                        <option value="5">Local (< 5km)</option>
+                        <option value="online">Online Only</option>
+                    </select>
+                </div>
+
+                <!-- Horizontal Coupon List -->
+                <div class="flex flex-col gap-5" id="couponList">
+                    
+                    <!-- Rec 1: Meituan (Food, 3km) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-yellow-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="food" data-distance="3">
+                        <div class="absolute top-3 left-3 bg-rose-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">High Match</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-yellow-300 to-yellow-500 flex items-center justify-center shrink-0">
+                            <i class="fas fa-hamburger text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-rose-500 uppercase tracking-wider">Fixing: Food Delivery</p>
+                                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded"><i class="fas fa-map-marker-alt mr-1"></i>3.0 km</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">Weekend Takeout Bundle</h4>
+                            <p class="text-sm text-slate-500">Since you order late-night food often, grab this official Meituan pack. Get $5 off orders over $20.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Expires in 2 days</p>
+                            <button class="w-full py-3 bg-yellow-400 text-yellow-900 font-bold rounded-xl hover:bg-yellow-500 transition shadow-sm">Claim $5 Coupon</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 2: Taobao Ping-ti (Tech, Online) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-orange-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="tech" data-distance="online">
+                        <div class="absolute top-3 left-3 bg-indigo-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Ping-ti Alert</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center shrink-0">
+                            <i class="fas fa-box-open text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-orange-500 uppercase tracking-wider">Fixing: Tech Gadgets</p>
+                                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded"><i class="fas fa-globe mr-1"></i>Online Only</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">1688 Factory Direct</h4>
+                            <p class="text-sm text-slate-500">Stop paying $15 for phone cases on Taobao. We found the identical OEM factory on 1688 for $3.50.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Verified Supplier</p>
+                            <button class="w-full py-3 bg-orange-50 text-orange-600 font-bold rounded-xl hover:bg-orange-100 transition shadow-sm border border-orange-200">View Alternatives</button>
+                        </div>
+                    </div>
+
+                     <!-- Rec 3: Luckin (Coffee, 0.5km) -->
+                     <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-blue-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="coffee" data-distance="0.5">
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center shrink-0">
+                            <i class="fas fa-coffee text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-blue-500 uppercase tracking-wider">Fixing: Caffeine Habit</p>
+                                <span class="text-xs font-medium text-emerald-500 bg-emerald-50 px-2 py-1 rounded"><i class="fas fa-walking mr-1"></i>0.5 km (Nearby)</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">$9.9 Weekly Coffee Pass</h4>
+                            <p class="text-sm text-slate-500">You bought 18 coffees this month. This student-only pass caps your daily coffee cost at $9.9.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Auto-applies at checkout</p>
+                            <button class="w-full py-3 bg-blue-50 text-blue-600 font-bold rounded-xl hover:bg-blue-100 transition shadow-sm border border-blue-200">Get Pass</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 4: McDonald's (Food, 0.8km) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-red-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="food" data-distance="0.8">
+                        <div class="absolute top-3 left-3 bg-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Proximity Alert</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-red-500 to-red-600 flex items-center justify-center shrink-0">
+                            <i class="fas fa-drumstick-bite text-5xl text-yellow-400 opacity-90"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-red-500 uppercase tracking-wider">Fixing: Late Night Cravings</p>
+                                <span class="text-xs font-medium text-emerald-500 bg-emerald-50 px-2 py-1 rounded"><i class="fas fa-walking mr-1"></i>0.8 km (Nearby)</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">McDonald's Night Snack</h4>
+                            <p class="text-sm text-slate-500">Satisfy your late-night cravings for less. Grab a $3 discount on any combo meal after 9 PM. Just a short walk away!</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Valid after 9:00 PM</p>
+                            <button class="w-full py-3 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition shadow-sm border border-red-200">Save to Wallet</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 5: Pinduoduo (Tech, Online) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-rose-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="tech" data-distance="online">
+                        <div class="absolute top-3 left-3 bg-rose-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Trending</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-rose-400 to-pink-600 flex items-center justify-center shrink-0">
+                            <i class="fas fa-headphones text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-rose-500 uppercase tracking-wider">Fixing: Tech Gadgets</p>
+                                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded"><i class="fas fa-globe mr-1"></i>Online Only</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">Pinduoduo Student Group Buy</h4>
+                            <p class="text-sm text-slate-500">Need a new AirPods case or charging cable? Join this campus-exclusive group buy to get tech essentials for under $2.00.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Free Shipping Included</p>
+                            <button class="w-full py-3 bg-rose-50 text-rose-600 font-bold rounded-xl hover:bg-rose-100 transition shadow-sm border border-rose-200">Join Group Buy</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 6: Starbucks (Coffee, 2.5km) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-emerald-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="coffee" data-distance="2.5">
+                        <div class="absolute top-3 left-3 bg-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Limited Time</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center shrink-0">
+                            <i class="fas fa-mug-hot text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Fixing: Study Sessions</p>
+                                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded"><i class="fas fa-car mr-1"></i>2.5 km (Local)</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">Starbucks BOGO Happy Hour</h4>
+                            <p class="text-sm text-slate-500">Share the cost with a friend! Buy 1 Get 1 Free on all Frappuccinos this Thursday afternoon. Great for library sessions.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Valid Thursdays Only</p>
+                            <button class="w-full py-3 bg-emerald-50 text-emerald-700 font-bold rounded-xl hover:bg-emerald-100 transition shadow-sm border border-emerald-200">Claim BOGO</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 7: KFC (Food, 0.3km) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-red-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="food" data-distance="0.3">
+                        <div class="absolute top-3 left-3 bg-blue-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Daily Deal</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-red-600 to-red-700 flex items-center justify-center shrink-0">
+                            <i class="fas fa-bread-slice text-5xl text-white opacity-90"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-red-600 uppercase tracking-wider">Fixing: Breakfast Habits</p>
+                                <span class="text-xs font-medium text-emerald-500 bg-emerald-50 px-2 py-1 rounded"><i class="fas fa-walking mr-1"></i>0.3 km (Nearby)</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">KFC 60% Off Breakfast</h4>
+                            <p class="text-sm text-slate-500">Don't skip breakfast to save money. Grab a hot coffee and a Panini for just $1.50 before 10:00 AM.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Morning Only</p>
+                            <button class="w-full py-3 bg-red-50 text-red-700 font-bold rounded-xl hover:bg-red-100 transition shadow-sm border border-red-200">Get Breakfast Pass</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 8: Ugreen (Tech, Online) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-slate-300 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="tech" data-distance="online">
+                        <div class="absolute top-3 left-3 bg-slate-800 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Tech Essential</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center shrink-0">
+                            <i class="fas fa-plug text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-slate-600 uppercase tracking-wider">Fixing: Expensive Peripherals</p>
+                                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded"><i class="fas fa-globe mr-1"></i>Online Only</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">Ugreen Official Flash Sale</h4>
+                            <p class="text-sm text-slate-500">Stop buying overpriced chargers. Get 40% off official 65W GaN fast chargers to power your laptop and phone safely.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">Limited stock</p>
+                            <button class="w-full py-3 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition shadow-sm border border-slate-300">Shop Now</button>
+                        </div>
+                    </div>
+
+                    <!-- Rec 9: HeyTea (Coffee, 1.2km) -->
+                    <div class="coupon-card flex flex-col md:flex-row bg-white rounded-3xl border border-purple-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 relative" data-category="coffee" data-distance="1.2">
+                        <div class="absolute top-3 left-3 bg-purple-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow z-10">Student Exclusive</div>
+                        
+                        <!-- Left Icon Area -->
+                        <div class="md:w-48 h-32 md:h-auto bg-gradient-to-br from-purple-400 to-purple-600 flex items-center justify-center shrink-0">
+                            <i class="fas fa-glass-cheers text-5xl text-white opacity-80"></i>
+                        </div>
+                        
+                        <!-- Middle Content Area -->
+                        <div class="flex-1 p-6">
+                            <div class="flex justify-between items-start mb-1">
+                                <p class="text-xs font-bold text-purple-600 uppercase tracking-wider">Fixing: Milk Tea Addiction</p>
+                                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded"><i class="fas fa-bicycle mr-1"></i>1.2 km (Local)</span>
+                            </div>
+                            <h4 class="font-bold text-xl text-slate-800 mb-2">HeyTea 15% Student Discount</h4>
+                            <p class="text-sm text-slate-500">Verify your university email to unlock a permanent 15% discount on all fresh fruit teas and get a free topping upgrade.</p>
+                        </div>
+                        
+                        <!-- Right Action Area -->
+                        <div class="p-6 md:pl-0 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 shrink-0 min-w-[200px]">
+                            <p class="text-center text-xs text-slate-400 mb-3">ID Verification Req.</p>
+                            <button class="w-full py-3 bg-purple-50 text-purple-700 font-bold rounded-xl hover:bg-purple-100 transition shadow-sm border border-purple-200">Verify & Claim</button>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <!-- No Results Placeholder -->
+                <div id="noCouponsMessage" class="hidden flex-col items-center justify-center p-10 bg-white rounded-3xl border border-slate-200 text-center">
+                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
+                        <i class="fas fa-search-minus text-2xl text-slate-400"></i>
+                    </div>
+                    <h4 class="font-bold text-lg text-slate-700 mb-1">No matches found</h4>
+                    <p class="text-sm text-slate-500">Try adjusting your filters to see more savings opportunities.</p>
+                </div>
+
+                <div class="mt-8 bg-slate-200/50 rounded-xl p-4 flex items-start gap-3 text-sm text-slate-500">
+                    <i class="fas fa-shield-check text-emerald-500 mt-1"></i>
+                    <p><strong>Transparency Promise:</strong> We analyze your anonymized spending habits to fetch official affiliate links (CPS). You save money, we earn a small commission, and the app stays completely ad-free.</p>
+                </div>
+            </div>
+
+            <!-- TAB: E-Wallet Sync -->
+            <div id="tab-sync" class="tab-content hidden fade-in">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800">Frictionless Data Entry</h2>
+                    <p class="text-slate-500 mt-1">Connect your digital wallets. No manual typing required.</p>
+                </div>
+
+                <!-- ✨ New: AI Smart Aggregation Module -->
+                <div class="glass-panel rounded-3xl p-6 mb-8 border-indigo-100 max-w-2xl bg-gradient-to-r from-indigo-50 to-white">
+                    <h4 class="font-bold text-indigo-900 mb-2 flex items-center"><i class="fas fa-layer-group text-indigo-500 mr-2"></i> ✨ AI Smart Aggregation</h4>
+                    <p class="text-xs text-slate-500 mb-4">One click to auto-categorize, de-duplicate, and aggregate expenses from all 4 connected channels below.</p>
+                    <button onclick="handleAIAggregation()" id="aiAggregateBtn" class="w-full sm:w-auto bg-indigo-600 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-indigo-700 transition flex items-center justify-center gap-2">
+                        <i class="fas fa-magic"></i> Aggregate All Sources
+                    </button>
+                    <!-- AI Aggregation Result Box -->
+                    <div id="aiAggregateResult" class="mt-4 hidden p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-900 shadow-inner">
+                        <!-- Dynamic Content -->
+                    </div>
+                </div>
+
+                <div class="space-y-4 max-w-2xl">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center"><i class="fab fa-alipay text-blue-500 text-2xl"></i></div>
+                            <div>
+                                <p class="font-bold text-slate-800">Alipay / AlipayHK</p>
+                                <p class="text-xs text-emerald-500 font-medium">Synced 2 hours ago</p>
+                            </div>
+                        </div>
+                        <button class="text-slate-400 hover:text-slate-600"><i class="fas fa-ellipsis-v"></i></button>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center"><i class="fab fa-weixin text-green-500 text-2xl"></i></div>
+                            <div>
+                                <p class="font-bold text-slate-800">WeChat Pay</p>
+                                <p class="text-xs text-emerald-500 font-medium">Synced yesterday</p>
+                            </div>
+                        </div>
+                        <button class="text-slate-400 hover:text-slate-600"><i class="fas fa-ellipsis-v"></i></button>
+                    </div>
+
+                    <!-- New: Octopus Card -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center"><i class="fas fa-subway text-orange-500 text-2xl"></i></div>
+                            <div>
+                                <p class="font-bold text-slate-800">Octopus Card</p>
+                                <p class="text-xs text-amber-500 font-medium">Tap to update via NFC</p>
+                            </div>
+                        </div>
+                        <button class="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-100 transition">Sync Now</button>
+                    </div>
+
+                    <!-- New: Bank Statement -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center"><i class="fas fa-file-invoice-dollar text-slate-600 text-2xl"></i></div>
+                            <div>
+                                <p class="font-bold text-slate-800">Bank Statement</p>
+                                <p class="text-xs text-slate-400 font-medium">Import PDF or CSV file</p>
+                            </div>
+                        </div>
+                        <button class="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-100 transition"><i class="fas fa-upload mr-1"></i> Upload</button>
+                    </div>
+
+                    <!-- NEW: Manual Entry (Hand written) -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between shadow-sm hover:border-pink-300 transition-colors cursor-pointer" onclick="openManualEntry()">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-pink-50 flex items-center justify-center"><i class="fas fa-pen-fancy text-pink-500 text-2xl"></i></div>
+                            <div>
+                                <p class="font-bold text-slate-800">Manual Entry</p>
+                                <p class="text-xs text-pink-500 font-medium">Classic keypad input</p>
+                            </div>
+                        </div>
+                        <button class="bg-pink-50 text-pink-600 px-4 py-2 rounded-lg text-sm font-bold hover:bg-pink-100 transition"><i class="fas fa-plus mr-1"></i> Add</button>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Floating AI Chat Widget -->
+        <div id="aiChatContainer" class="fixed bottom-6 right-6 z-40 flex flex-col items-end">
+            <!-- Chat Box -->
+            <div id="aiChatBox" class="hidden bg-white w-80 sm:w-96 rounded-3xl shadow-2xl border border-indigo-100 mb-4 overflow-hidden flex flex-col h-[450px] transition-all transform origin-bottom-right">
+                <div class="bg-indigo-600 p-4 text-white flex justify-between items-center shadow-md z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center"><i class="fas fa-robot text-sm"></i></div>
+                        <div>
+                            <p class="font-bold text-sm">Gemini AI Assistant</p>
+                            <p class="text-[10px] text-indigo-200">Online | Ready to help</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleAIChat()" class="text-indigo-200 hover:text-white"><i class="fas fa-times"></i></button>
+                </div>
+                <div id="chatMessages" class="flex-1 p-4 overflow-y-auto bg-slate-50 space-y-4 text-sm scroll-smooth">
+                    <!-- Default message -->
+                    <div class="flex gap-2">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0"><i class="fas fa-robot text-indigo-500"></i></div>
+                        <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 text-slate-700">
+                            Hi there! 👋 Need budgeting advice or help using SpendSmart? Just ask!
+                        </div>
+                    </div>
+                </div>
+                <div class="p-3 bg-white border-t border-slate-100">
+                    <div class="flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-2">
+                        <input type="text" id="chatInput" placeholder="Ask Gemini..." class="flex-1 bg-transparent border-none focus:outline-none text-sm text-slate-700" onkeypress="if(event.key === 'Enter') sendChatMessage()">
+                        <button onclick="sendChatMessage()" class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-700 transition shrink-0"><i class="fas fa-paper-plane text-xs -ml-0.5 mt-0.5"></i></button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- FAB Button -->
+            <button onclick="toggleAIChat()" class="w-14 h-14 bg-indigo-600 text-white rounded-full shadow-[0_10px_25px_rgba(99,102,241,0.5)] hover:bg-indigo-700 hover:-translate-y-1 transition transform flex items-center justify-center relative">
+                <i class="fas fa-comment-dots text-2xl"></i>
+                <span id="chatBadge" class="absolute top-0 right-0 w-4 h-4 bg-pink-500 border-2 border-white rounded-full animate-bounce"></span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Auth Modal (Registration & Login) -->
+    <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300" id="authModalContent">
+            <!-- Header -->
+            <div class="bg-indigo-600 p-6 text-white text-center relative">
+                <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-indigo-200 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+                <h3 class="text-2xl font-bold tracking-tight">SpendSmart<span class="text-pink-400">.</span></h3>
+                <p class="text-indigo-200 text-sm mt-1" id="authSubtitle">Create an account to sync your data</p>
+            </div>
+            
+            <!-- Form Tabs -->
+            <div class="flex border-b border-slate-200">
+                <button onclick="switchAuthMode('login')" id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-slate-500 hover:text-indigo-600 transition border-b-2 border-transparent">Login</button>
+                <button onclick="switchAuthMode('register')" id="tabRegister" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 transition">Register</button>
+            </div>
+
+            <!-- Form Content -->
+            <div class="p-6">
+                <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                    <!-- Username (Register only) -->
+                    <div id="fieldUsername" class="space-y-1">
+                        <label class="text-xs font-bold text-slate-500 uppercase">Username</label>
+                        <input type="text" id="authUsername" required placeholder="e.g. Alex" class="w-full border border-slate-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    
+                    <!-- Phone -->
+                    <div class="space-y-1">
+                        <label class="text-xs font-bold text-slate-500 uppercase">Phone Number</label>
+                        <input type="tel" id="authPhone" required placeholder="+86 123 4567 8900" class="w-full border border-slate-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                    </div>
+
+                    <!-- Verification Code -->
+                    <div class="space-y-1">
+                        <label class="text-xs font-bold text-slate-500 uppercase">Verification Code</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="authCode" required placeholder="6-digit code" class="flex-1 border border-slate-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                            <button type="button" onclick="alert('Verification code sent!')" class="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-indigo-100 transition whitespace-nowrap">Get Code</button>
+                        </div>
+                    </div>
+
+                    <!-- Email (Register only) -->
+                    <div id="fieldEmail" class="space-y-1">
+                        <label class="text-xs font-bold text-slate-500 uppercase">Email Address</label>
+                        <input type="email" id="authEmail" required placeholder="alex@example.com" class="w-full border border-slate-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                    </div>
+
+                    <button type="submit" id="authSubmitBtn" class="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition shadow-md mt-6">Create Account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW: Manual Entry Modal (Mimicking Screenshot) -->
+    <div id="manualEntryModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-end sm:items-center justify-center opacity-0 transition-opacity duration-300">
+        <div class="bg-[#fcfbf9] w-full max-w-md h-[90vh] sm:h-auto sm:max-h-[90vh] sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col transform translate-y-full sm:scale-95 transition-all duration-300" id="manualEntryContent">
+            
+            <!-- Top Header Tabs -->
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-white">
+                <button onclick="closeManualEntry()" class="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-full transition"><i class="fas fa-chevron-left"></i></button>
+                <div class="flex gap-6 text-sm font-medium">
+                    <span class="text-slate-800 font-bold border-b-2 border-yellow-400 pb-1">Expense</span>
+                    <span class="text-slate-400">Income</span>
+                    <span class="text-slate-400">Transfer</span>
+                </div>
+                <button onclick="closeManualEntry(); toggleAIChat();" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full hover:bg-slate-200 transition"><i class="fas fa-robot mr-1"></i> AI</button>
+            </div>
+
+            <!-- Categories Grid -->
+            <div class="p-4 flex-1 overflow-y-auto">
+                <div class="grid grid-cols-5 gap-y-6 gap-x-2">
+                    <!-- Category Item -->
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Food & Dining', 'survival', 'fas fa-hamburger')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-yellow-100 scale-110 flex items-center justify-center text-2xl transition-all shadow-sm">🍔</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Food</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Snacks', 'lifestyle', 'fas fa-cookie')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🧁</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Snacks</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Daily Use', 'survival', 'fas fa-toilet-paper')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🧻</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Daily</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Shopping', 'lifestyle', 'fas fa-shopping-bag')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">💄</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Shopping</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Transit', 'survival', 'fas fa-subway')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🚌</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Transit</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Drinks', 'lifestyle', 'fas fa-coffee')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🧋</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Drinks</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Fruits', 'survival', 'fas fa-apple-alt')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🍎</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Fruits</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Clothes', 'lifestyle', 'fas fa-tshirt')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">👕</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Clothes</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Entertainment', 'lifestyle', 'fas fa-gamepad')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🎮</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Fun</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Housing', 'survival', 'fas fa-home')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🏠</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Housing</span>
+                    </div>
+                    <!-- CATEGORIES TO MATCH SCREENSHOT -->
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Gifts/Social', 'lifestyle', 'fas fa-gift')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🎁</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Social</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Phone/Comm', 'survival', 'fas fa-phone')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">☎️</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Phone</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Medical', 'survival', 'fas fa-hospital')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🚑</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Medical</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer" onclick="selectManualCategory(this, 'Other', 'lifestyle', 'fas fa-tag')">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl transition-all">🏷️</div>
+                        <span class="text-[10px] text-slate-600 font-medium">Other</span>
+                    </div>
+                    <div class="manual-cat-item flex flex-col items-center gap-1 cursor-pointer hover:opacity-70">
+                        <div class="cat-icon-wrapper w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-2xl transition-all text-slate-400">⚙️</div>
+                        <span class="text-[10px] text-slate-500 font-medium">Manage</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input & Keypad Area -->
+            <div class="bg-white rounded-t-3xl shadow-[0_-10px_20px_rgba(0,0,0,0.03)] flex flex-col">
+                <!-- Smart Widget Banner -->
+                <div class="bg-yellow-50/80 text-yellow-600 text-xs py-2 flex justify-center items-center gap-1 cursor-pointer hover:bg-yellow-100 transition">
+                    Add quick widget to home screen <i class="fas fa-chevron-right text-[10px]"></i>
+                </div>
+                
+                <!-- Display Area -->
+                <div class="px-5 py-4 flex items-center justify-between border-b border-slate-100">
+                    <div class="flex items-center gap-2 flex-1">
+                        <i class="fas fa-camera text-slate-400"></i>
+                        <input type="text" id="manualNoteInput" placeholder="Enter note here..." class="text-sm focus:outline-none w-full text-slate-700 bg-transparent placeholder-slate-300">
+                    </div>
+                    <div class="font-mono font-bold text-3xl tracking-tight text-slate-800 shrink-0">
+                        ¥ <span id="manualAmountDisplay">0.00</span>
+                    </div>
+                </div>
+
+                <!-- Chips Area -->
+                <div class="px-5 py-3 flex gap-2 overflow-x-auto border-b border-slate-100 hide-scrollbar">
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg text-xs flex items-center whitespace-nowrap"><i class="far fa-clock mr-1"></i> Today</span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg text-xs flex items-center whitespace-nowrap">Default Book <i class="fas fa-caret-down ml-1 text-slate-400"></i></span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg text-xs flex items-center whitespace-nowrap">Account <i class="fas fa-caret-down ml-1 text-slate-400"></i></span>
+                </div>
+
+                <!-- Keypad -->
+                <div class="bg-[#f5f6f8] p-2 grid grid-cols-4 gap-2 pb-6 sm:pb-2">
+                    <button onclick="handleKeypad('1')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">1</button>
+                    <button onclick="handleKeypad('2')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">2</button>
+                    <button onclick="handleKeypad('3')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">3</button>
+                    <button onclick="handleKeypad('del')" class="bg-[#ff8fa3] rounded-xl shadow-sm text-lg py-3 hover:bg-[#ff7b92] active:scale-95 transition text-white flex items-center justify-center"><i class="fas fa-backspace"></i></button>
+
+                    <button onclick="handleKeypad('4')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">4</button>
+                    <button onclick="handleKeypad('5')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">5</button>
+                    <button onclick="handleKeypad('6')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">6</button>
+                    <button onclick="handleKeypad('+')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-600">+</button>
+
+                    <button onclick="handleKeypad('7')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">7</button>
+                    <button onclick="handleKeypad('8')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">8</button>
+                    <button onclick="handleKeypad('9')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">9</button>
+                    <button onclick="handleKeypad('-')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-600">-</button>
+
+                    <button onclick="handleKeypad('.')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">.</button>
+                    <button onclick="handleKeypad('0')" class="bg-white rounded-xl shadow-sm text-xl font-medium py-3 hover:bg-slate-50 active:scale-95 transition text-slate-800">0</button>
+                    <button onclick="handleKeypad('next')" class="bg-white rounded-xl shadow-sm text-sm font-bold py-3 hover:bg-slate-50 active:scale-95 transition text-slate-600">Next</button>
+                    <button onclick="handleKeypad('done')" class="bg-[#ffea56] rounded-xl shadow-sm text-sm font-bold py-3 hover:bg-[#fcdc34] active:scale-95 transition text-slate-800">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Core Global State ---
+        let currentData = {
+            total: 2450,
+            survival: 1500,
+            lifestyle: 950
+        };
+        
+        // Mock Historical Data for Comparison (Matching Screenshot Structure)
+        const mockHistoricalData = {
+            'jan': { label: 'January', totalStr: '$14k', items: [
+                { name: 'Rent', amount: 4300, tx: 1, icon: 'fas fa-home' },
+                { name: 'Travel', amount: 3500, tx: 4, icon: 'fas fa-plane' },
+                { name: 'Shopping', amount: 3200, tx: 12, icon: 'fas fa-shopping-bag' },
+                { name: 'Food', amount: 3000, tx: 20, icon: 'fas fa-utensils' }
+            ] },
+            'feb': { label: 'February', totalStr: '$9.5k', items: [
+                { name: 'Rent', amount: 4300, tx: 1, icon: 'fas fa-home' },
+                { name: 'Food', amount: 2500, tx: 18, icon: 'fas fa-utensils' },
+                { name: 'Shopping', amount: 1500, tx: 5, icon: 'fas fa-shopping-bag' },
+                { name: 'Utilities', amount: 1200, tx: 3, icon: 'fas fa-bolt' }
+            ] },
+            'mar': { label: 'March', totalStr: '$12k', items: [
+                { name: 'Rent', amount: 4300, tx: 1, icon: 'fas fa-home' },
+                { name: 'Travel', amount: 2800, tx: 2, icon: 'fas fa-plane' },
+                { name: 'Shopping', amount: 2500, tx: 8, icon: 'fas fa-shopping-bag' },
+                { name: 'Food', amount: 2400, tx: 22, icon: 'fas fa-utensils' }
+            ] }
+        };
+        
+        // --- Tab Navigation ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active', 'text-indigo-600', 'font-semibold', 'bg-indigo-50', 'bg-e0e7ff');
+                el.classList.add('text-slate-600');
+            });
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            const navItem = document.getElementById('nav-' + tabId);
+            navItem.classList.remove('text-slate-600');
+            navItem.classList.add('active');
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+             document.getElementById('nav-dashboard').classList.add('active');
+             
+             // Initialize auth mode to register by default for new users
+             switchAuthMode('register');
+             
+             // Setup initial Month Selector UI
+             setupMonthSelector();
+
+             // Populate DOM-based charts for current month
+             updateBucketTotals();
+        });
+
+        // --- Auth Modal Logic ---
+        let authMode = 'register';
+        let currentUser = null;
+
+        function openAuthModal() {
+            if (currentUser) return; // Ignore if already logged in
+            
+            const modal = document.getElementById('authModal');
+            const modalContent = document.getElementById('authModalContent');
+            modal.classList.remove('hidden');
+            
+            // Trigger transition animation
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeAuthModal() {
+            const modal = document.getElementById('authModal');
+            const modalContent = document.getElementById('authModalContent');
+            
+            modal.classList.add('opacity-0');
+            modalContent.classList.add('scale-95');
+            
+            // Hide element after animation completes
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function switchAuthMode(mode) {
+            authMode = mode;
+            const tabLogin = document.getElementById('tabLogin');
+            const tabRegister = document.getElementById('tabRegister');
+            const fieldUsername = document.getElementById('fieldUsername');
+            const fieldEmail = document.getElementById('fieldEmail');
+            const submitBtn = document.getElementById('authSubmitBtn');
+            const subtitle = document.getElementById('authSubtitle');
+            
+            const inputUsername = document.getElementById('authUsername');
+            const inputEmail = document.getElementById('authEmail');
+            
+            if (mode === 'login') {
+                tabLogin.classList.add('text-indigo-600', 'border-indigo-600');
+                tabLogin.classList.remove('text-slate-500', 'border-transparent');
+                tabRegister.classList.remove('text-indigo-600', 'border-indigo-600');
+                tabRegister.classList.add('text-slate-500', 'border-transparent');
+                
+                fieldUsername.classList.add('hidden');
+                fieldEmail.classList.add('hidden');
+                inputUsername.required = false;
+                inputEmail.required = false;
+                
+                submitBtn.innerText = "Login to Account";
+                subtitle.innerText = "Welcome back to SpendSmart";
+            } else {
+                tabRegister.classList.add('text-indigo-600', 'border-indigo-600');
+                tabRegister.classList.remove('text-slate-500', 'border-transparent');
+                tabLogin.classList.remove('text-indigo-600', 'border-indigo-600');
+                tabLogin.classList.add('text-slate-500', 'border-transparent');
+                
+                fieldUsername.classList.remove('hidden');
+                fieldEmail.classList.remove('hidden');
+                inputUsername.required = true;
+                inputEmail.required = true;
+                
+                submitBtn.innerText = "Create Account";
+                subtitle.innerText = "Create an account to sync your data";
+            }
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            
+            // Mock authentication success
+            const usernameInput = document.getElementById('authUsername').value;
+            const name = authMode === 'register' ? (usernameInput || "Student") : "Student";
+            
+            currentUser = { name: name };
+            
+            // Update Sidebar UI
+            document.getElementById('userAvatar').innerText = name.substring(0, 2).toUpperCase();
+            document.getElementById('userName').innerText = name + " Pro";
+            document.getElementById('userStatus').innerText = "Saved $45 this month";
+            
+            // Remove click pointer to indicate logged in
+            const profileBtn = document.getElementById('userProfileBtn');
+            profileBtn.classList.remove('cursor-pointer', 'hover:bg-indigo-100');
+            profileBtn.onclick = null;
+            
+            closeAuthModal();
+        }
+
+        function updateCharts() {
+            document.getElementById('displayTotal').innerText = currentData.total;
+            document.getElementById('displaySurvival').innerText = currentData.survival;
+            document.getElementById('displayLifestyle').innerText = currentData.lifestyle;
+            
+            const survivalPct = currentData.total > 0 ? Math.round((currentData.survival / currentData.total) * 100) : 0;
+            const lifestylePct = currentData.total > 0 ? 100 - survivalPct : 0;
+            
+            document.getElementById('barSurvival').style.width = `${survivalPct}%`;
+            document.getElementById('barSurvival').innerText = `${survivalPct}% Essentials`;
+            document.getElementById('barLifestyle').style.width = `${lifestylePct}%`;
+            document.getElementById('barLifestyle').innerText = `${lifestylePct}% Premium`;
+        }
+
+        // --- Gemini API Setup ---
+        const apiKey = ""; // Keep empty string
+        
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                    return await response.json();
+                } catch (e) {
+                    if (i === retries - 1) throw e;
+                    await new Promise(res => setTimeout(res, delays[i]));
+                }
+            }
+        }
+
+        // --- AI Feature 1: Smart Expense Logger (JSON Mode) ---
+        async function handleAIExpense() {
+            const inputField = document.getElementById('aiExpenseInput');
+            const text = inputField.value.trim();
+            const btn = document.getElementById('aiExpenseBtn');
+            const resultBox = document.getElementById('aiExpenseResult');
+            
+            if (!text) {
+                alert("Please enter your expense description first!");
+                return;
+            }
+
+            // UI Loading state
+            btn.innerHTML = `<span class="loader" style="width:14px;height:14px;border-width:2px;"></span> Processing`;
+            btn.disabled = true;
+            resultBox.classList.add('hidden');
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const sysPrompt = "You are a smart budgeting assistant for college students. Extract expense info from the natural language input. Strictly categorize it as either 'Survival Costs' (e.g., rent, utilities, basic food, transit) or 'Lifestyle Premiums' (e.g., rideshares, milk tea, gaming, late-night food, concerts). Include a short, humorous comment (under 15 words) about this specific expense.";
+            
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            merchant: { type: "STRING", description: "Merchant or item name" },
+                            amount: { type: "NUMBER", description: "Extracted amount" },
+                            type: { type: "STRING", description: "Must be 'Survival Costs' or 'Lifestyle Premiums'" },
+                            humorous_comment: { type: "STRING", description: "A short humorous roast or encouragement" }
+                        },
+                        required: ["merchant", "amount", "type", "humorous_comment"]
+                    }
+                }
+            };
+
+            try {
+                const data = await fetchWithRetry(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const resultJsonStr = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if(resultJsonStr) {
+                    const parsed = JSON.parse(resultJsonStr);
+                    
+                    // Update state
+                    currentData.total += parsed.amount;
+                    if (parsed.type === 'Survival Costs') {
+                        currentData.survival += parsed.amount;
+                        document.getElementById('listSurvival').insertAdjacentHTML('afterbegin', 
+                            `<li id="item-ai-${Date.now()}" data-amount="${parsed.amount}" data-icon="fas fa-wand-magic-sparkles" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-3 -mx-2 hover:bg-slate-50 rounded-xl transition border border-transparent hover:border-slate-200">
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-3 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-emerald-400 mr-2"></div> ${parsed.merchant} (AI)</span>
+                                    <span class="item-amount font-semibold text-slate-800">$${parsed.amount}</span>
+                                </div>
+                            </li>`
+                        );
+                    } else {
+                        currentData.lifestyle += parsed.amount;
+                        document.getElementById('listLifestyle').insertAdjacentHTML('afterbegin', 
+                            `<li id="item-ai-${Date.now()}" data-amount="${parsed.amount}" data-icon="fas fa-wand-magic-sparkles" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-3 -mx-2 hover:bg-slate-50 rounded-xl transition border border-transparent hover:border-slate-200">
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-3 text-xs"></i><div class="item-dot w-2 h-2 rounded-full bg-rose-400 mr-2"></div> ${parsed.merchant} (AI)</span>
+                                    <span class="item-amount font-semibold text-rose-600">$${parsed.amount}</span>
+                                </div>
+                            </li>`
+                        );
+                    }
+                    
+                    updateBucketTotals(); // Triggers chart and total updates
+
+                    // Show result
+                    const typeClass = parsed.type === 'Survival Costs' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+                    resultBox.innerHTML = `
+                        <div class="flex items-start gap-3">
+                            <i class="fas fa-check-circle text-indigo-500 mt-1 text-lg"></i>
+                            <div>
+                                <p class="font-bold mb-1">Logged: ${parsed.merchant} $${parsed.amount}</p>
+                                <p class="text-xs mb-1">Tag: <span class="${typeClass} px-2 py-0.5 rounded">${parsed.type}</span></p>
+                                <p class="text-xs text-indigo-500 italic mt-2">💡 AI Says: ${parsed.humorous_comment}</p>
+                            </div>
+                        </div>
+                    `;
+                    resultBox.classList.remove('hidden');
+                    inputField.value = ""; // clear
+                }
+            } catch (error) {
+                resultBox.innerHTML = `<p class="text-red-500"><i class="fas fa-exclamation-circle"></i> AI logging failed. Please check your network or try again.</p>`;
+                resultBox.classList.remove('hidden');
+            } finally {
+                btn.innerHTML = `<span>Log it</span>`;
+                btn.disabled = false;
+            }
+        }
+
+        // --- AI Feature 2: Financial Roast ---
+        async function handleAIRoast() {
+            const btn = document.getElementById('roastBtn');
+            const resultBox = document.getElementById('aiRoastResult');
+            
+            // UI Loading state
+            btn.innerHTML = `<span class="loader"></span> Analyzing your terrible habits...`;
+            btn.disabled = true;
+            resultBox.classList.add('hidden');
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const sysPrompt = "You are a sharp-tongued, slightly savage but genuinely helpful Gen Z AI financial advisor. Based on the user's top 'Money Sink' merchants provided, generate a financial audit report. Use Gen Z slang, roast their terrible spending habits ruthlessly, and then provide exactly 1 highly actionable money-saving alternative (Ping-ti) or tip. Do not use Markdown formatting. Keep it plain text with emojis.";
+            
+            const userContext = `I am a college student halfway through the month. My biggest expenses: $400 on Meituan delivery (mostly late night), $400 on Taobao for useless tech gadgets, and $150 on Luckin Coffee. Roast me!`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userContext }] }],
+                systemInstruction: { parts: [{ text: sysPrompt }] }
+            };
+
+            try {
+                const data = await fetchWithRetry(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const roastText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if(roastText) {
+                    // Show result
+                    resultBox.innerHTML = `
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-pink-500/20 flex items-center justify-center shrink-0">
+                                <i class="fas fa-fire-alt text-pink-400 text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-pink-300 mb-2">Audit Report:</h4>
+                                <p class="text-sm leading-relaxed text-indigo-50">${roastText.replace(/\n/g, '<br>')}</p>
+                            </div>
+                        </div>
+                    `;
+                    resultBox.classList.remove('hidden');
+                    resultBox.classList.add('fade-in');
+                }
+            } catch (error) {
+                resultBox.innerHTML = `<p class="text-red-400"><i class="fas fa-exclamation-circle"></i> Generation failed. Your AI advisor rage quit. Try again later.</p>`;
+                resultBox.classList.remove('hidden');
+            } finally {
+                btn.innerHTML = `Start Audit (Not for the faint of heart)`;
+                btn.disabled = false;
+            }
+        }
+
+        // --- AI Feature 3: Smart Aggregation ---
+        function handleAIAggregation() {
+            const btn = document.getElementById('aiAggregateBtn');
+            const resultBox = document.getElementById('aiAggregateResult');
+            
+            // UI Loading state
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<span class="loader" style="width:14px;height:14px;border-width:2px;border-top-color:white;"></span> Aggregating Data...`;
+            btn.disabled = true;
+            resultBox.classList.add('hidden');
+
+            // Simulate API delay for gathering and de-duplicating data from 4 sources
+            setTimeout(() => {
+                btn.innerHTML = `<i class="fas fa-check"></i> Aggregation Complete`;
+                btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+                btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+                
+                resultBox.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-check-circle text-emerald-500 mt-1 text-lg"></i>
+                        <div class="w-full">
+                            <p class="font-bold mb-2">Successfully synced and de-duplicated!</p>
+                            <div class="grid grid-cols-2 gap-2 text-xs text-emerald-800 mb-3 bg-white/60 p-3 rounded-lg border border-emerald-100">
+                                <p><i class="fab fa-alipay text-blue-500 w-4"></i> Alipay: <span class="font-bold">42 items</span></p>
+                                <p><i class="fab fa-weixin text-green-500 w-4"></i> WeChat: <span class="font-bold">15 items</span></p>
+                                <p><i class="fas fa-subway text-orange-500 w-4"></i> Octopus: <span class="font-bold">8 items</span></p>
+                                <p><i class="fas fa-university text-slate-500 w-4"></i> Bank: <span class="font-bold">3 fees</span></p>
+                            </div>
+                            <div class="flex justify-between items-center border-t border-emerald-200 pt-2">
+                                <span class="text-xs font-semibold text-emerald-700">Total Extracted:</span>
+                                <span class="text-lg font-black text-emerald-600">$2450.00</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                resultBox.classList.remove('hidden');
+                resultBox.classList.add('fade-in');
+                
+                // Reset button state after a few seconds
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
+                    btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+                    btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+                }, 6000);
+                
+            }, 2500);
+        }
+
+        // --- NEW: Manual Entry Logic ---
+        let manualCategoryData = { name: "Food & Dining", type: "survival", icon: "fas fa-hamburger" };
+        let manualAmountStr = "0";
+
+        function openManualEntry() {
+            const modal = document.getElementById('manualEntryModal');
+            const content = document.getElementById('manualEntryContent');
+            
+            // Reset state
+            manualAmountStr = "0";
+            document.getElementById('manualAmountDisplay').innerText = "0.00";
+            document.getElementById('manualNoteInput').value = "";
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('translate-y-full', 'sm:scale-95');
+            }, 10);
+        }
+
+        function closeManualEntry() {
+            const modal = document.getElementById('manualEntryModal');
+            const content = document.getElementById('manualEntryContent');
+            
+            modal.classList.add('opacity-0');
+            content.classList.add('translate-y-full', 'sm:scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        function selectManualCategory(element, name, type, icon) {
+            // Reset all styles
+            document.querySelectorAll('.manual-cat-item').forEach(item => {
+                const wrapper = item.querySelector('.cat-icon-wrapper');
+                wrapper.classList.remove('bg-yellow-100', 'scale-110');
+                wrapper.classList.add('bg-slate-50');
+            });
+            // Apply active style
+            const activeWrapper = element.querySelector('.cat-icon-wrapper');
+            activeWrapper.classList.remove('bg-slate-50');
+            activeWrapper.classList.add('bg-yellow-100', 'scale-110');
+            
+            manualCategoryData = { name, type, icon };
+        }
+
+        function handleKeypad(val) {
+            if (val === 'del') {
+                manualAmountStr = manualAmountStr.slice(0, -1);
+                if (manualAmountStr === '') manualAmountStr = '0';
+            } else if (val === '.') {
+                if (!manualAmountStr.includes('.')) manualAmountStr += '.';
+            } else if (val === '+' || val === '-') {
+                // Simplified behavior: blink visual effect, full math logic omitted for prototype
+                const display = document.getElementById('manualAmountDisplay');
+                display.classList.add('text-indigo-400');
+                setTimeout(() => display.classList.remove('text-indigo-400'), 200);
+            } else if (val === 'done') {
+                submitManualEntry(false);
+                return;
+            } else if (val === 'next') {
+                submitManualEntry(true);
+                return;
+            } else {
+                if (manualAmountStr === '0') manualAmountStr = val;
+                else manualAmountStr += val;
+            }
+            document.getElementById('manualAmountDisplay').innerText = manualAmountStr;
+        }
+
+        function submitManualEntry(keepOpen) {
+            const amt = parseFloat(manualAmountStr);
+            if (isNaN(amt) || amt <= 0) {
+                // Error shake animation
+                const display = document.getElementById('manualAmountDisplay');
+                display.classList.add('text-red-500', 'animate-pulse');
+                setTimeout(() => display.classList.remove('text-red-500', 'animate-pulse'), 500);
+                return;
+            }
+            
+            const noteInput = document.getElementById('manualNoteInput').value.trim();
+            const displayName = noteInput ? noteInput : manualCategoryData.name;
+            const targetList = manualCategoryData.type === 'survival' ? 'listSurvival' : 'listLifestyle';
+            
+            // Visual config based on bucket type
+            const dotClass = manualCategoryData.type === 'survival' ? 'bg-emerald-400' : 'bg-rose-400';
+            const textClass = manualCategoryData.type === 'survival' ? 'text-slate-800' : 'text-rose-600';
+
+            const newItemHTML = `
+                <li id="item-manual-${Date.now()}" data-amount="${amt}" data-icon="${manualCategoryData.icon}" draggable="true" ondragstart="drag(event)" class="countable-item cursor-move p-3 -mx-2 hover:bg-slate-50 rounded-xl transition border border-transparent hover:border-slate-200 fade-in">
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="flex items-center text-slate-600"><i class="fas fa-grip-vertical text-slate-300 mr-3 text-xs"></i><div class="item-dot w-2 h-2 rounded-full ${dotClass} mr-2"></div> ${displayName} (Manual)</span>
+                        <span class="item-amount font-semibold ${textClass}">$${amt}</span>
+                    </div>
+                </li>
+            `;
+            
+            // Insert into DOM
+            document.getElementById(targetList).insertAdjacentHTML('afterbegin', newItemHTML);
+            
+            // Recalculate everything (Charts, Totals, Progress bars)
+            updateBucketTotals();
+
+            if (keepOpen) {
+                // Reset for next entry
+                manualAmountStr = "0";
+                document.getElementById('manualAmountDisplay').innerText = "0.00";
+                document.getElementById('manualNoteInput').value = "";
+                
+                // Show success feedback
+                const btnNext = document.querySelector(`button[onclick="handleKeypad('next')"]`);
+                const origText = btnNext.innerText;
+                btnNext.innerText = "✓";
+                btnNext.classList.add('bg-emerald-100', 'text-emerald-600');
+                setTimeout(() => {
+                    btnNext.innerText = origText;
+                    btnNext.classList.remove('bg-emerald-100', 'text-emerald-600');
+                }, 800);
+            } else {
+                closeManualEntry();
+            }
+        }
+
+        // --- Drag and Drop Logic ---
+        function allowDrop(ev) {
+            ev.preventDefault();
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("text", ev.currentTarget.id);
+            ev.currentTarget.classList.add('opacity-50');
+        }
+
+        document.addEventListener('dragend', function(ev) {
+            if(ev.target && ev.target.classList) {
+                ev.target.classList.remove('opacity-50');
+            }
+        });
+
+        function drop(ev, targetBucket) {
+            ev.preventDefault();
+            const data = ev.dataTransfer.getData("text");
+            const item = document.getElementById(data);
+            
+            const rootUl = document.getElementById(targetBucket === 'survival' ? 'listSurvival' : 'listLifestyle');
+            
+            if (rootUl && item) {
+                const groupId = item.getAttribute('data-group-id');
+                let targetUl = rootUl; // Default to drop directly into root bucket
+
+                // If this item belongs to a parent group (e.g. Transit)
+                if (groupId) {
+                    const targetGroupUlId = targetBucket + '-group-ul-' + groupId;
+                    let targetGroupUl = document.getElementById(targetGroupUlId);
+
+                    // If the parent group wrapper doesn't exist in the target bucket, create it dynamically
+                    if (!targetGroupUl) {
+                        const groupTitle = item.getAttribute('data-group-title');
+                        const groupIcon = item.getAttribute('data-group-icon');
+
+                        const groupLi = document.createElement('li');
+                        groupLi.className = 'group-container -mx-2 mt-1 fade-in';
+                        groupLi.id = targetBucket + '-group-wrapper-' + groupId;
+
+                        groupLi.innerHTML = `
+                            <div class="flex items-center text-sm font-bold text-slate-700 mb-2 px-3 pt-1">
+                                <i class="${groupIcon} w-5 text-slate-400 text-center mr-1"></i> ${groupTitle}
+                            </div>
+                            <ul id="${targetGroupUlId}" class="space-y-2 pl-8 border-l-2 border-slate-100 ml-4 pb-1">
+                            </ul>
+                        `;
+                        rootUl.appendChild(groupLi);
+                        targetGroupUl = document.getElementById(targetGroupUlId);
+                    }
+                    targetUl = targetGroupUl;
+                }
+
+                // Append item to the correct list (either root or inner group UL)
+                targetUl.appendChild(item);
+                
+                // Update visual styles based on the target bucket
+                const dot = item.querySelector('.item-dot');
+                const amountText = item.querySelector('.item-amount');
+                
+                if (targetBucket === 'lifestyle') {
+                    if(dot) { dot.classList.remove('bg-emerald-400'); dot.classList.add('bg-rose-400'); }
+                    if(amountText) { amountText.classList.remove('text-slate-800'); amountText.classList.add('text-rose-600'); }
+                } else {
+                    if(dot) { dot.classList.remove('bg-rose-400'); dot.classList.add('bg-emerald-400'); }
+                    if(amountText) { amountText.classList.remove('text-rose-600'); amountText.classList.add('text-slate-800'); }
+                }
+                
+                // Cleanup any empty groups and recalculate
+                cleanupEmptyGroups();
+                updateBucketTotals();
+            }
+        }
+
+        function cleanupEmptyGroups() {
+            // Find all group wrappers and check if their inner UL has no children
+            document.querySelectorAll('.group-container').forEach(container => {
+                const innerUl = container.querySelector('ul');
+                if (innerUl && innerUl.children.length === 0) {
+                    container.remove();
+                }
+            });
+        }
+
+        // --- Custom Monthly Analysis Logic ---
+        // Color palette matching the uploaded screenshot vibe
+        const analysisColors = ['#eab308', '#86efac', '#60a5fa', '#5eead4', '#a855f7', '#7dd3fc', '#f87171', '#fb923c'];
+
+        let currentActiveMonth = 'current';
+        let breakdownChartInstance = null;
+
+        function setupMonthSelector() {
+            const selector = document.getElementById('monthSelectorBar');
+            selector.innerHTML = `
+                <div class="cursor-pointer flex flex-col items-center opacity-50 hover:opacity-100 transition min-w-max" onclick="renderAnalysisUI('jan', this)">
+                     <span class="font-bold text-sm text-slate-800">January</span>
+                     <span class="text-xs text-slate-400">$14.0k</span>
+                </div>
+                <div class="cursor-pointer flex flex-col items-center opacity-50 hover:opacity-100 transition min-w-max" onclick="renderAnalysisUI('feb', this)">
+                     <span class="font-bold text-sm text-slate-800">February</span>
+                     <span class="text-xs text-slate-400">$9.5k</span>
+                </div>
+                <div class="cursor-pointer flex flex-col items-center opacity-50 hover:opacity-100 transition min-w-max" onclick="renderAnalysisUI('mar', this)">
+                     <span class="font-bold text-sm text-slate-800">March</span>
+                     <span class="text-xs text-slate-400">$12.0k</span>
+                </div>
+                <div id="currentMonthSelectorItem" class="cursor-pointer flex flex-col items-center opacity-100 min-w-max relative" onclick="renderAnalysisUI('current', this)">
+                     <span class="font-bold text-sm text-slate-800">April</span>
+                     <span class="text-xs text-indigo-500 font-bold" id="currentMonthTotalDisplay">$11.5k</span>
+                     <div class="absolute -bottom-3 w-8 h-1 bg-indigo-500 rounded-t-lg"></div>
+                </div>
+            `;
+        }
+
+        function updateBucketTotals() {
+            // Recalculate survival/lifestyle totals
+            let survivalTotal = 0;
+            document.querySelectorAll('#listSurvival .countable-item').forEach(li => {
+                survivalTotal += parseFloat(li.dataset.amount || 0);
+            });
+            
+            let lifestyleTotal = 0;
+            document.querySelectorAll('#listLifestyle .countable-item').forEach(li => {
+                lifestyleTotal += parseFloat(li.dataset.amount || 0);
+            });
+
+            currentData.survival = survivalTotal;
+            currentData.lifestyle = lifestyleTotal;
+            currentData.total = survivalTotal + lifestyleTotal;
+            
+            // Update top progress bars
+            updateCharts();
+            
+            // Update Month Selector 'April' Total
+            const topDisp = document.getElementById('currentMonthTotalDisplay');
+            if(topDisp) topDisp.innerText = '$' + (currentData.total / 1000).toFixed(1) + 'k';
+
+            // If we are viewing the current month, re-render the charts to reflect new data
+            if (currentActiveMonth === 'current') {
+                renderAnalysisUI('current');
+            }
+        }
+
+        function renderAnalysisUI(monthKey, element = null) {
+            currentActiveMonth = monthKey;
+
+            // Handle active styling for the top month selector
+            if (element) {
+                document.querySelectorAll('#monthSelectorBar > div').forEach(div => {
+                    div.classList.replace('opacity-100', 'opacity-50');
+                    const marker = div.querySelector('.absolute');
+                    if(marker) marker.remove();
+                });
+                element.classList.replace('opacity-50', 'opacity-100');
+                if(!element.querySelector('.absolute')) {
+                    element.insertAdjacentHTML('beforeend', '<div class="absolute -bottom-3 w-8 h-1 bg-indigo-500 rounded-t-lg fade-in"></div>');
+                }
+            }
+
+            let items = [];
+            let totalVal = 0;
+
+            if (monthKey === 'current') {
+                // Parse DOM items dynamically just like before
+                totalVal = currentData.total;
+                
+                function parseBucket(bucketId) {
+                    const rootUl = document.getElementById(bucketId);
+                    if (!rootUl) return;
+                    rootUl.querySelectorAll(':scope > li').forEach(li => {
+                        let name = "", amount = 0, icon = "fas fa-receipt", desc = "";
+                        if (li.classList.contains('countable-item')) {
+                            amount = parseFloat(li.dataset.amount || 0);
+                            name = li.querySelector('.flex.items-center.text-slate-600').innerText.trim().replace(/\(AI\)|\(Optimizable\)/g, '').trim();
+                            icon = li.getAttribute('data-icon') || li.getAttribute('data-group-icon') || "fas fa-tag";
+                        } else if (li.classList.contains('group-container')) {
+                            name = li.querySelector('.font-bold').innerText.trim();
+                            icon = li.querySelector('.font-bold i').className.split(' ').filter(c => c.startsWith('fa')).join(' ');
+                            let groupAmount = 0, groupTx = 0;
+                            li.querySelectorAll('.countable-item').forEach(child => {
+                                groupAmount += parseFloat(child.dataset.amount || 0);
+                                groupTx++;
+                            });
+                            amount = groupAmount;
+                            desc = groupTx > 1 ? groupTx + ' transactions' : '1 transaction';
+                        }
+                        if (amount > 0) items.push({ name, amount, icon, desc: desc || '1 transaction' });
+                    });
+                }
+                parseBucket('listSurvival');
+                parseBucket('listLifestyle');
+
+            } else {
+                // Load mock historical data
+                items = [...mockHistoricalData[monthKey].items];
+                totalVal = items.reduce((sum, item) => sum + item.amount, 0);
+            }
+
+            // Sort descending by amount
+            items.sort((a, b) => b.amount - a.amount);
+
+            // --- 1. Render Custom Bar Chart ---
+            const maxAmount = items.length > 0 ? items[0].amount : 1;
+            let chartHTML = '';
+            items.forEach((item, idx) => {
+                const heightPct = Math.max((item.amount / maxAmount) * 100, 15); // Minimum 15% height
+                const color = analysisColors[idx % analysisColors.length];
+                chartHTML += `
+                    <div class="flex-1 rounded-t-xl relative group flex flex-col justify-end transition-all duration-500 hover:opacity-80" style="height: ${heightPct}%; background-color: ${color};">
+                        <div class="vertical-text text-white/90 font-bold text-xs p-2 pb-3 w-full flex items-center justify-center tracking-widest">${item.amount}</div>
+                        <div class="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap z-10 shadow-lg">${item.name}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('customBarChart').innerHTML = chartHTML;
+
+            // --- 2. Render Doughnut Chart ---
+            const chartLabels = items.map(i => i.name);
+            const chartData = items.map(i => i.amount);
+            const chartBgColors = items.map((_, idx) => analysisColors[idx % analysisColors.length]);
+
+            if (!breakdownChartInstance) {
+                const ctxBreakdown = document.getElementById('breakdownChart').getContext('2d');
+                breakdownChartInstance = new Chart(ctxBreakdown, {
+                    type: 'doughnut',
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{
+                            data: chartData,
+                            backgroundColor: chartBgColors,
+                            hoverBackgroundColor: chartBgColors,
+                            borderWidth: 4,
+                            borderColor: '#ffffff',
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '75%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) { return ' $' + context.raw; }
+                                }
+                            }
+                        }
+                    }
+                });
+            } else {
+                breakdownChartInstance.data.labels = chartLabels;
+                breakdownChartInstance.data.datasets[0].data = chartData;
+                breakdownChartInstance.data.datasets[0].backgroundColor = chartBgColors;
+                breakdownChartInstance.data.datasets[0].hoverBackgroundColor = chartBgColors;
+                breakdownChartInstance.update();
+            }
+
+            // Update Center Total Text
+            document.getElementById('doughnutTotalText').innerText = '$' + totalVal.toLocaleString();
+
+            // --- 3. Render Expense Details List (Custom Legend) ---
+            let listHTML = '';
+            items.forEach((item, idx) => {
+                const color = analysisColors[idx % analysisColors.length];
+                const pct = totalVal > 0 ? Math.round((item.amount / totalVal) * 100) : 0;
+
+                listHTML += `
+                    <div class="flex items-center justify-between p-2 hover:bg-slate-50 rounded-xl transition">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-sm shrink-0" style="background-color: ${color};">
+                                <i class="${item.icon} text-sm"></i>
+                            </div>
+                            <div>
+                                <p class="font-bold text-slate-700 text-sm">${item.name}</p>
+                                <p class="text-xs text-slate-400 mt-0.5">${item.desc}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold text-slate-600 text-sm">$${item.amount.toFixed(2)}</p>
+                            <p class="text-xs font-bold text-slate-400 mt-0.5">${pct}%</p>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('expenseDetailsList').innerHTML = listHTML;
+        }
+
+        // --- Savings Radar Filter Logic ---
+        function filterCoupons() {
+            const categoryFilter = document.getElementById('filterCategory').value;
+            const distanceFilter = document.getElementById('filterDistance').value;
+            const cards = document.querySelectorAll('.coupon-card');
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const cardCategory = card.getAttribute('data-category');
+                const cardDistanceStr = card.getAttribute('data-distance');
+                
+                // Check Category Match
+                const matchesCategory = (categoryFilter === 'all' || cardCategory === categoryFilter);
+                
+                // Check Distance Match
+                let matchesDistance = false;
+                if (distanceFilter === 'all') {
+                    matchesDistance = true;
+                } else if (distanceFilter === 'online') {
+                    matchesDistance = (cardDistanceStr === 'online');
+                } else {
+                    // It's a numerical distance filter (e.g. 1 or 5)
+                    if (cardDistanceStr !== 'online') {
+                        const maxDist = parseFloat(distanceFilter);
+                        const cardDist = parseFloat(cardDistanceStr);
+                        matchesDistance = (cardDist <= maxDist);
+                    }
+                }
+
+                // Apply visibility
+                if (matchesCategory && matchesDistance) {
+                    card.style.display = 'flex'; // Important: Use flex for the horizontal layout
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+            
+            // Show/Hide "No Results" message
+            const noResultMessage = document.getElementById('noCouponsMessage');
+            if (visibleCount === 0) {
+                noResultMessage.classList.remove('hidden');
+                noResultMessage.classList.add('flex');
+            } else {
+                noResultMessage.classList.add('hidden');
+                noResultMessage.classList.remove('flex');
+            }
+        }
+
+        // --- Floating AI Chat Widget Logic ---
+        function toggleAIChat() {
+            const chatBox = document.getElementById('aiChatBox');
+            chatBox.classList.toggle('hidden');
+            
+            // Remove the bouncing badge when opened
+            const badge = document.getElementById('chatBadge');
+            if(badge && !chatBox.classList.contains('hidden')) {
+                badge.classList.add('hidden');
+            }
+        }
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const chatMessages = document.getElementById('chatMessages');
+            
+            // Render user message
+            chatMessages.insertAdjacentHTML('beforeend', `
+                <div class="flex gap-2 justify-end fade-in">
+                    <div class="bg-indigo-600 text-white p-3 rounded-2xl rounded-tr-none shadow-sm text-sm max-w-[85%]">
+                        ${text}
+                    </div>
+                </div>
+            `);
+            input.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Render loading indicator
+            const loadingId = 'loading-' + Date.now();
+            chatMessages.insertAdjacentHTML('beforeend', `
+                <div id="${loadingId}" class="flex gap-2 fade-in">
+                    <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0"><i class="fas fa-robot text-indigo-500"></i></div>
+                    <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 text-slate-500 flex items-center gap-2">
+                        <span class="loader" style="width:12px;height:12px;border-width:2px;border-top-color:#6366f1;"></span> Thinking...
+                    </div>
+                </div>
+            `);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const sysPrompt = "You are Gemini, a highly helpful, casual Gen-Z AI assistant embedded in the SpendSmart app. Help the user save money or answer their app-related questions. Keep responses brief (1-3 sentences) and use emojis.";
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                systemInstruction: { parts: [{ text: sysPrompt }] }
+            };
+
+            try {
+                const data = await fetchWithRetry(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Oops, my brain is taking a nap. Try again!";
+                
+                const loaderObj = document.getElementById(loadingId);
+                if(loaderObj) loaderObj.remove();
+                
+                chatMessages.insertAdjacentHTML('beforeend', `
+                    <div class="flex gap-2 fade-in">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0"><i class="fas fa-robot text-indigo-500"></i></div>
+                        <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 text-slate-700 text-sm max-w-[85%] leading-relaxed">
+                            ${responseText.replace(/\n/g, '<br>')}
+                        </div>
+                    </div>
+                `);
+            } catch (err) {
+                const loaderObj = document.getElementById(loadingId);
+                if(loaderObj) loaderObj.remove();
+                
+                chatMessages.insertAdjacentHTML('beforeend', `
+                    <div class="flex gap-2 fade-in">
+                        <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center shrink-0"><i class="fas fa-exclamation text-red-500"></i></div>
+                        <div class="bg-red-50 p-3 rounded-2xl rounded-tl-none shadow-sm border border-red-100 text-red-700 text-sm">
+                            Network error, please try again.
+                        </div>
+                    </div>
+                `);
+            }
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+    </script>
+</body>
+</html>
